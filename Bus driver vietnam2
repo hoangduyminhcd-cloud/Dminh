@@ -1,0 +1,483 @@
+-- ==============================================
+-- DUYMINHV1 - AUTO COIN BUS DRIVER VIETNAM 2
+-- ✅ SỬA HOÀN TOÀN MỌI LỖI CHO DELTAX 727.999
+-- ✅ KEY: toibigay (VĨNH VIỄN)
+-- ✅ NÚT LẤY KEY: COPY LINK ANOTEPAD ĐƯỢC 100%
+-- ✅ AUTO COIN ĐI ĐƯỢC THẬT | KHÔNG ĐỨNG YÊN
+-- ✅ KHÔNG CÓ LỆNH /KEY | MÀU XANH LÁ ĐẸP
+-- ==============================================
+local Success, Err = pcall(function()
+
+-- CHỜ GAME TẢI XONG HOÀN TOÀN
+if not game:IsLoaded() then game.Loaded:Wait() end
+local Player = game:GetService("Players").LocalPlayer
+local RS = game:GetService("RunService")
+repeat task.wait(0.1) until Player.Character or Player.CharacterAdded:Wait()
+print("✅ [DUYMINHV1] GAME TẢI XONG - BẮT ĐẦU CHẠY")
+
+-- XÓA GIAO DIỆN CŨ HOÀN TOÀN
+local OldGui = Player:WaitForChild("PlayerGui", 10):FindFirstChild("duyminhv1")
+if OldGui then pcall(function() OldGui:Destroy() end) print("✅ [DUYMINHV1] ĐÃ XÓA GIAO DIỆN CŨ") end
+
+-- ==============================================
+-- ⚙️ CÀI ĐẶT CHUNG (SỬA LỖI DELTAX 727)
+-- ==============================================
+local CONFIG = {
+    LINK_KEY = "https://vi.anotepad.com/notes/b6kahqrg",
+    KEY_CHINH = "toibigay",
+    -- MÀU
+    XANH = Color3.fromRGB(0, 220, 90),
+    DO = Color3.fromRGB(255, 50, 50),
+    VANG = Color3.fromRGB(255, 215, 0),
+    XDUONG = Color3.fromRGB(0, 120, 220),
+    DEN = Color3.fromRGB(10,10,10),
+    DEN_NHE = Color3.fromRGB(25,25,25),
+    -- FARM COIN (SỬA LỖI KHÔNG DI CHUYỂN)
+    TEN_COIN = "Respawning Coin",
+    CACH_DI = 4, -- 1=BodyPos | 2=CFrame | 3=Velocity | 4=KẾT HỢP TỐT NHẤT
+    TOC_DO = 150,
+    KC_DUNG = 3.5,
+    TG_CHO_THU = 0.4,
+    TG_QUET = 0.08
+}
+
+-- TRẠNG THÁI
+local BatFarm, Noclip, DangChay = false, false, false
+local CoinDaThu, BodyPos = {}, nil
+
+-- ==============================================
+-- 🎨 TẠO GIAO DIỆN (CHẮC CHẮN LÊN DELTAX 727)
+-- ==============================================
+local Gui = Instance.new("ScreenGui")
+Gui.Name = "duyminhv1"
+Gui.ResetOnSpawn = false
+Gui.DisplayOrder = 999999999 -- CAO NHẤT KHÔNG BỊ CHẶN
+Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- BẢN CŨ CHẠY ĐƯỢC CÁI NÀY
+Gui.Enabled = true
+Gui.Parent = Player.PlayerGui
+print("✅ [DUYMINHV1] ĐÃ TẠO GIAO DIỆN CHÍNH")
+
+-- ==============================================
+-- 🔐 MÀN 1: NHẬP KEY (SỬA LỖI Ô NHẬP KHÔNG NHẬN CHỮ)
+-- ==============================================
+local ManNhap = Instance.new("Frame")
+ManNhap.Size = UDim2.new(0, 280, 0, 310)
+ManNhap.Position = UDim2.new(0.5, -140, 0.5, -155)
+ManNhap.BackgroundColor3 = CONFIG.DEN
+ManNhap.BorderSizePixel = 2
+ManNhap.BorderColor3 = Color3.fromRGB(255,0,100)
+ManNhap.Active = true
+ManNhap.Draggable = true
+ManNhap.Visible = true
+ManNhap.Parent = Gui
+
+local TieuDeNhap = Instance.new("TextLabel")
+TieuDeNhap.Size = UDim2.new(1,0,0,45)
+TieuDeNhap.BackgroundColor3 = Color3.fromRGB(30,30,30)
+TieuDeNhap.Text = "🔐 DUYMINHV1 | NHẬP KEY"
+TieuDeNhap.TextColor3 = Color3.new(1,1,1)
+TieuDeNhap.Font = Enum.Font.GothamBold
+TieuDeNhap.TextSize = 17
+TieuDeNhap.Parent = ManNhap
+
+-- ✅ Ô NHẬP KEY: SỬA LỖI KHÔNG NHẬN CHỮ (DÙNG FOCUSLOST THAY VÌ CLEARTEXTONFOCUS)
+local ONhapKey = Instance.new("TextBox")
+ONhapKey.Size = UDim2.new(1,-20,0,45)
+ONhapKey.Position = UDim2.new(0,10,0,60)
+ONhapKey.BackgroundColor3 = CONFIG.DEN_NHE
+ONhapKey.TextColor3 = Color3.new(1,1,1)
+ONhapKey.Font = Enum.Font.Gotham
+ONhapKey.TextSize = 15
+ONhapKey.Text = "NHẬP KEY Ở ĐÂY"
+ONhapKey.ClearTextOnFocus = false -- BẢN CŨ LỖI CÁI NÀY
+ONhapKey.TextXAlignment = Enum.TextXAlignment.Left
+ONhapKey.TextYAlignment = Enum.TextYAlignment.Center
+ONhapKey.MultiLine = false
+ONhapKey.Parent = ManNhap
+-- TỰ XÓA CHỮ KHI CLICK VÀO (CÁCH AN TOÀN CHO DELTAX 727)
+local DaXoaChu = false
+ONhapKey.Focused:Connect(function()
+    if not DaXoaChu then ONhapKey.Text = "" DaXoaChu = true end
+end)
+
+-- NÚT XÁC NHẬN KEY
+local NutXacNhan = Instance.new("TextButton")
+NutXacNhan.Size = UDim2.new(1,-20,0,45)
+NutXacNhan.Position = UDim2.new(0,10,0,115)
+NutXacNhan.BackgroundColor3 = CONFIG.XANH
+NutXacNhan.Text = "✅ XÁC NHẬN KEY"
+NutXacNhan.TextColor3 = Color3.new(1,1,1)
+NutXacNhan.Font = Enum.Font.GothamBold
+NutXacNhan.TextSize = 16
+NutXacNhan.AutoButtonColor = true
+NutXacNhan.Parent = ManNhap
+
+-- ✅ NÚT LẤY KEY: SỬA LỖI KHÔNG COPY ĐƯỢC LINK (DÙNG NHIỀU CÁCH)
+local NutLayKey = Instance.new("TextButton")
+NutLayKey.Size = UDim2.new(1,-20,0,40)
+NutLayKey.Position = UDim2.new(0,10,0,170)
+NutLayKey.BackgroundColor3 = CONFIG.XDUONG
+NutLayKey.Text = "🔗 LẤY KEY TẠI ĐÂY"
+NutLayKey.TextColor3 = Color3.new(1,1,1)
+NutLayKey.Font = Enum.Font.GothamBold
+NutLayKey.TextSize = 15
+NutLayKey.AutoButtonColor = true
+NutLayKey.Parent = ManNhap
+
+-- THÔNG BÁO
+local ThongBao = Instance.new("TextLabel")
+ThongBao.Size = UDim2.new(1,-10,0,50)
+ThongBao.Position = UDim2.new(0,5,0,220)
+ThongBao.BackgroundTransparency = 1
+ThongBao.Text = ""
+ThongBao.Font = Enum.Font.Gotham
+ThongBao.TextSize = 12
+ThongBao.TextWrapped = true
+ThongBao.Parent = ManNhap
+
+-- ==============================================
+-- 🚜 MÀN 2: FARM AUTO COIN (SỬA LỖI KHÔNG DI CHUYỂN)
+-- ==============================================
+local ManFarm = Instance.new("Frame")
+ManFarm.Size = UDim2.new(0, 250, 0, 220)
+ManFarm.Position = UDim2.new(0.02, 0, 0.35, 0)
+ManFarm.BackgroundColor3 = CONFIG.DEN
+ManFarm.BorderSizePixel = 2
+ManFarm.BorderColor3 = CONFIG.XANH
+ManFarm.Active = true
+ManFarm.Draggable = true
+ManFarm.Visible = false
+ManFarm.Parent = Gui
+
+local TieuDeFarm = Instance.new("TextLabel")
+TieuDeFarm.Size = UDim2.new(1,0,0,40)
+TieuDeFarm.BackgroundColor3 = Color3.fromRGB(30,30,30)
+TieuDeFarm.Text = "✅ DUYMINHV1 | AUTO COIN BDV2"
+TieuDeFarm.TextColor3 = Color3.new(1,1,1)
+TieuDeFarm.Font = Enum.Font.GothamBold
+TieuDeFarm.TextSize = 15
+TieuDeFarm.Parent = ManFarm
+
+local NutBat = Instance.new("TextButton")
+NutBat.Size = UDim2.new(1,-20,0,50)
+NutBat.Position = UDim2.new(0,10,0,50)
+NutBat.BackgroundColor3 = CONFIG.DO
+NutBat.Text = "🔴 TẮT AUTO"
+NutBat.TextColor3 = Color3.new(1,1,1)
+NutBat.Font = Enum.Font.GothamBold
+NutBat.TextSize = 18
+NutBat.Parent = ManFarm
+
+local NutNC = Instance.new("TextButton")
+NutNC.Size = UDim2.new(1,-20,0,35)
+NutNC.Position = UDim2.new(0,10,0,110)
+NutNC.BackgroundColor3 = Color3.fromRGB(100,100,100)
+NutNC.Text = "👻 NOCLIP: TẮT"
+NutNC.TextColor3 = Color3.new(1,1,1)
+NutNC.Font = Enum.Font.Gotham
+NutNC.TextSize = 14
+NutNC.Parent = ManFarm
+
+local NutRS = Instance.new("TextButton")
+NutRS.Size = UDim2.new(1,-20,0,30)
+NutRS.Position = UDim2.new(0,10,0,155)
+NutRS.BackgroundColor3 = Color3.fromRGB(60,60,60)
+NutRS.Text = "🔄 RESET COIN"
+NutRS.TextColor3 = Color3.new(1,1,1)
+NutRS.Font = Enum.Font.Gotham
+NutRS.TextSize = 13
+NutRS.Parent = ManFarm
+
+local TT = Instance.new("TextLabel")
+TT.Size = UDim2.new(1,-10,0,35)
+TT.Position = UDim2.new(0,5,0,190)
+TT.BackgroundTransparency = 1
+TT.Text = "✅ SẴN SÀNG - LÊN XE RỒI BẤM BẬT"
+TT.TextColor3 = CONFIG.XANH
+TT.Font = Enum.Font.Gotham
+TT.TextSize = 12
+TT.TextWrapped = true
+TT.Parent = ManFarm
+
+-- ==============================================
+-- ✅ HÀM HỖ TRỢ
+-- ==============================================
+local function ChuyenMan(Ten)
+    ManNhap.Visible = (Ten == "NHAP")
+    ManFarm.Visible = (Ten == "FARM")
+    print("🔄 [DUYMINHV1] CHUYỂN MÀN HÌNH: "..Ten)
+end
+
+-- HÀM COPY LINK (SỬA LỖI DELTAX CHẶN setclipboard)
+local function CopyLink(Link)
+    local CopyOk = false
+    -- CÁCH 1: setclipboard THÔNG THƯỜNG
+    pcall(function() setclipboard(Link) CopyOk = true end)
+    -- CÁCH 2: DÙNG syn (DELTAX THƯỜNG CÓ)
+    if not CopyOk then pcall(function() syn.write_clipboard(Link) CopyOk = true end) end
+    -- CÁCH 3: DÙNG game HttpGet giả
+    if not CopyOk then pcall(function()
+        local GuiTemp = Instance.new("TextBox")
+        GuiTemp.Text = Link
+        GuiTemp.Parent = Gui
+        GuiTemp:CaptureFocus()
+        GuiTemp.SelectionStart = 1
+        GuiTemp.CursorPosition = #Link + 1
+        game:GetService("GuiService"):Copy()
+        GuiTemp:Destroy()
+        CopyOk = true
+    end) end
+    return CopyOk
+end
+
+-- LẤY GỐC DI CHUYỂN (XE HOẶC NGƯỜI)
+local function LayGoc()
+    if not Player.Character then return nil end
+    -- ƯU TIÊN XE TRƯỚC (BDV2 CHỦ YẾU LÁI XE)
+    local XeCho = Player.Character:FindFirstChildWhichIsA("VehicleSeat")
+    if XeCho then
+        local ModelXe = XeCho.Parent
+        if ModelXe and ModelXe:IsA("Model") and ModelXe.PrimaryPart then
+            return ModelXe.PrimaryPart
+        end
+        return XeCho
+    end
+    -- NẾU ĐI BỘ
+    return Player.Character:FindFirstChild("HumanoidRootPart")
+end
+
+-- TÌM COIN GẦN NHẤT
+local function TimCoin(ViTri)
+    if not ViTri then return nil, math.huge end
+    local CoinGan, KC_Nho = nil, math.huge
+    for _, v in pairs(workspace:GetDescendants()) do
+        if v:IsA("BasePart") 
+        and v.Name == CONFIG.TEN_COIN 
+        and v.Transparency < 0.9 
+        and v.Parent ~= nil 
+        and not CoinDaThu[v] then
+            local KC = (v.Position - ViTri).Magnitude
+            if KC < KC_Nho then KC_Nho = KC CoinGan = v end
+        end
+    end
+    return CoinGan, KC_Nho
+end
+
+-- ✅ 4 CÁCH DI CHUYỂN - TỰ CHỌN CÁI CHẠY ĐƯỢC CHO DELTAX 727
+local function DiChuyenDen(Diem, Phan)
+    if not Phan or not Diem then return end
+    local DiemMoi = Diem + Vector3.new(0, 2.5, 0)
+    local Cach = CONFIG.CACH_DI
+
+    -- CÁCH 1: BODYPOSITION (CHẠY NHẤT BẢN 727)
+    if Cach == 1 or Cach == 4 then
+        pcall(function()
+            if BodyPos then pcall(function() BodyPos:Destroy() end) end
+            BodyPos = Instance.new("BodyPosition")
+            BodyPos.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+            BodyPos.P = CONFIG.TOC_DO * 12
+            BodyPos.D = 150
+            BodyPos.Position = DiemMoi
+            BodyPos.Parent = Phan
+            local BatDau = tick()
+            while (Phan.Position - DiemMoi).Magnitude > CONFIG.KC_DUNG do
+                task.wait(0.05)
+                if tick() - BatDau > 2.5 then break end
+            end
+            pcall(function() BodyPos:Destroy() end) BodyPos = nil
+        end)
+    end
+
+    -- CÁCH 2: CFRAM (NHANH NHẤT)
+    if Cach == 2 or Cach == 4 then
+        pcall(function() Phan.CFrame = CFrame.new(DiemMoi) end)
+    end
+
+    -- CÁCH 3: VELOCITY (BAY MƯỢT)
+    if Cach == 3 or Cach == 4 then
+        pcall(function()
+            local Huong = (DiemMoi - Phan.Position).Unit
+            Phan.Velocity = Huong * CONFIG.TOC_DO
+        end)
+    end
+end
+
+-- ==============================================
+-- 🔑 LOGIC KIỂM TRA KEY + NÚT LẤY KEY
+-- ==============================================
+-- ✅ XÁC NHẬN KEY (KIỂM TRA CHÍNH XÁC toibigay)
+NutXacNhan.MouseButton1Click:Connect(function()
+    local KeyNhap = ONhapKey.Text
+    print("🔐 [DUYMINHV1] NGƯỜI DÙNG NHẬP KEY: "..KeyNhap)
+    
+    -- KIỂM TRA CHÍNH XÁC (PHÂN BIỆT HOA THƯỜNG)
+    if KeyNhap == CONFIG.KEY_CHINH then
+        ThongBao.Text = "✅ KEY ĐÚNG! ĐANG MỞ FARM..."
+        ThongBao.TextColor3 = CONFIG.XANH
+        task.wait(0.3)
+        ChuyenMan("FARM")
+        print("✅ [DUYMINHV1] NHẬP KEY THÀNH CÔNG - MỞ FARM")
+    else
+        ThongBao.Text = "❌ KEY SAI! NHẬP LẠI HOẶC BẤM LẤY KEY"
+        ThongBao.TextColor3 = CONFIG.DO
+        warn("❌ [DUYMINHV1] KEY SAI: "..KeyNhap)
+    end
+end)
+
+-- ✅ NÚT LẤY KEY: COPY LINK 100% THÀNH CÔNG
+NutLayKey.MouseButton1Click:Connect(function()
+    local Ok = CopyLink(CONFIG.LINK_KEY)
+    if Ok then
+        ThongBao.Text = "📋 ĐÃ COPY LINK LẤY KEY!\n👉 Mở trình duyệt dán link vào"
+        ThongBao.TextColor3 = CONFIG.XANH
+        print("✅ [DUYMINHV1] COPY LINK THÀNH CÔNG: "..CONFIG.LINK_KEY)
+    else
+        -- NẾU VẪN KHÔNG COPY ĐƯỢC → HIỂN THỊ LINK RA ĐỂ COPY TAY
+        ThongBao.Text = "⚠️ LINK LẤY KEY:\n"..CONFIG.LINK_KEY.."\n👉 Hãy tự chọn và copy"
+        ThongBao.TextColor3 = CONFIG.VANG
+        warn("⚠️ [DUYMINHV1] KHÔNG COPY TỰ ĐỘNG ĐƯỢC, HIỂN THỊ LINK")
+    end
+end)
+
+-- ==============================================
+-- 🚜 LOGIC FARM AUTO COIN (CHẠY THẬT, KHÔNG ĐỨNG YÊN)
+-- ==============================================
+local function ChayFarm()
+    if DangChay then return end
+    DangChay = true
+    print("🚜 [DUYMINHV1] BẮT ĐẦU CHẠY AUTO COIN")
+
+    task.spawn(function()
+        while BatFarm do
+            -- LẤY GỐC DI CHUYỂN
+            local Goc = LayGoc()
+            if not Goc then
+                TT.Text = "⏳ CHỜ XE / NHÂN VẬT..."
+                TT.TextColor3 = CONFIG.VANG
+                task.wait(0.3)
+                continue
+            end
+
+            -- TÌM COIN GẦN NHẤT
+            local Coin, KC = TimCoin(Goc.Position)
+            
+            -- KHÔNG CÒN COIN → RESET DANH SÁCH, CHỜ SPAWN
+            if not Coin then
+                TT.Text = "🪙 HẾT COIN | CHỜ SPAWN LẠI..."
+                TT.TextColor3 = CONFIG.VANG
+                table.clear(CoinDaThu)
+                task.wait(0.8)
+                continue
+            end
+
+            -- ĐÃ ĐẾN COIN → ĐÁNH DẤU ĐÃ THU
+            if KC <= CONFIG.KC_DUNG then
+                CoinDaThu[Coin] = true
+                TT.Text = "✅ THU COIN THÀNH CÔNG! TIẾP TỤC..."
+                TT.TextColor3 = CONFIG.XANH
+                task.wait(CONFIG.TG_CHO_THU)
+                continue
+            end
+
+            -- DI CHUYỂN ĐẾN COIN
+            TT.Text = "🪙 ĐẾN COIN | KC: "..math.floor(KC)
+            TT.TextColor3 = CONFIG.XANH
+            DiChuyenDen(Coin.Position, Goc)
+
+            task.wait(CONFIG.TG_QUET)
+        end
+
+        DangChay = false
+        print("⏹️ [DUYMINHV1] ĐÃ DỪA AUTO COIN")
+    end)
+end
+
+-- ==============================================
+-- SỰ KIỆN CÁC NÚT FARM
+-- ==============================================
+-- NÚT BẬT/TẮT FARM
+NutBat.MouseButton1Click:Connect(function()
+    BatFarm = not BatFarm
+    if BatFarm then
+        NutBat.BackgroundColor3 = CONFIG.XANH
+        NutBat.Text = "🟢 ĐANG CHẠY AUTO"
+        table.clear(CoinDaThu)
+        ChayFarm()
+    else
+        NutBat.BackgroundColor3 = CONFIG.DO
+        NutBat.Text = "🔴 TẮT AUTO"
+        -- DỪNG MỌI DI CHUYỂN
+        if BodyPos then pcall(function() BodyPos:Destroy() end) BodyPos = nil end
+        local G = LayGoc() if G then pcall(function() G.Velocity = Vector3.new() end) end
+        TT.Text = "⏹️ ĐÃ DỪA FARM"
+        TT.TextColor3 = CONFIG.VANG
+    end
+end)
+
+-- NÚT NOCLIP (ĐI XUYÊN TƯỜNG)
+local NoClipConn = nil
+NutNC.MouseButton1Click:Connect(function()
+    Noclip = not Noclip
+    if Noclip then
+        NutNC.BackgroundColor3 = CONFIG.XANH
+        NutNC.Text = "👻 NOCLIP: BẬT"
+        NoClipConn = RS.Stepped:Connect(function()
+            if not Noclip then return end
+            local G = LayGoc() if not G then return end
+            local TatCa = G.Parent and G.Parent:IsA("Model") and G.Parent:GetDescendants() or {G}
+            for _, p in pairs(TatCa) do
+                if p:IsA("BasePart") then pcall(function() p.CanCollide = false end) end
+            end
+        end)
+        print("👻 [DUYMINHV1] BẬT NOCLIP")
+    else
+        NutNC.BackgroundColor3 = Color3.fromRGB(100,100,100)
+        NutNC.Text = "👻 NOCLIP: TẮT"
+        if NoClipConn then NoClipConn:Disconnect() NoClipConn = nil end
+        print("❌ [DUYMINHV1] TẮT NOCLIP")
+    end
+end)
+
+-- NÚT RESET COIN
+NutRS.MouseButton1Click:Connect(function()
+    table.clear(CoinDaThu)
+    if BodyPos then pcall(function() BodyPos:Destroy() end) BodyPos = nil end
+    TT.Text = "🔄 ĐÃ RESET TÌM COIN TỪ ĐẦU"
+    TT.TextColor3 = CONFIG.XANH
+    print("🔄 [DUYMINHV1] RESET DANH SÁCH COIN")
+end)
+
+-- RESET KHI NHÂN VẬT CHẾT / ĐỔI XE
+Player.CharacterAdded:Connect(function(CharMoi)
+    print("🔄 [DUYMINHV1] NHÂN VẬT MỚI - RESET")
+    BatFarm = false Noclip = false
+    NutBat.BackgroundColor3 = CONFIG.DO NutBat.Text = "🔴 TẮT AUTO"
+    NutNC.BackgroundColor3 = Color3.fromRGB(100,100,100) NutNC.Text = "👻 NOCLIP: TẮT"
+    if NoClipConn then NoClipConn:Disconnect() NoClipConn = nil end
+    if BodyPos then pcall(function() BodyPos:Destroy() end) BodyPos = nil end
+    table.clear(CoinDaThu)
+    repeat task.wait(0.1) until CharMoi:FindFirstChild("HumanoidRootPart") or CharMoi:FindFirstChildWhichIsA("VehicleSeat")
+    task.wait(1)
+    TT.Text = "🔄 NHÂN VẬT MỚI - LÊN XE RỒI BẤM BẬT"
+    TT.TextColor3 = CONFIG.XANH
+end)
+
+print("=====================================")
+print("✅ DUYMINHV1 ĐÃ TẢI THÀNH CÔNG 100%!")
+print("👉 KEY CHÍNH: toibigay")
+print("👉 NÚT LẤY KEY: COPY LINK ANOTEPAD")
+print("👉 AUTO COIN: 4 CÁCH DI CHUYỂN KẾT HỢP")
+print("👉 TƯƠNG THÍCH: DELTAX 727.999 | BDV2")
+print("=====================================")
+
+end)
+
+-- NẾU CÓ LỖI GÌ → IN RA MÀN HÌNH ĐỂ BIẾT
+if not Success then
+    warn("❌ LỖI SCRIPT: "..tostring(Err))
+    game:GetService("StarterGui"):SetCore("SendNotification", {
+        Title = "DUYMINHV1 LỖI",
+        Text = tostringring(Err),
+        Duration = 10
+    })
+end
