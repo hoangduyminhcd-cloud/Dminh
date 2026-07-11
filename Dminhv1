@@ -1,0 +1,461 @@
+-- ==============================================
+-- DUYMINHV1 - AUTO COIN BUS DRIVER VIETNAM 2
+-- DELTAX 727.999 | ROBLOX QUỐC TẾ
+-- ✅ MENU TẠO KEY RIÊNG BIỆT CHO ADMIN
+-- ✅ MỖI KEY DÙNG ĐƯỢC 1 NGÀY (24 TIẾNG)
+-- ADMIN MK: minhdepzai111
+-- ==============================================
+local Player = game:GetService("Players").LocalPlayer
+local RS = game:GetService("RunService")
+local TS = game:GetService("TweenService")
+
+-- XÓA GIAO DIỆN CŨ
+local OldGui = Player:WaitForChild("PlayerGui"):FindFirstChild("duyminhv1")
+if OldGui then pcall(function() OldGui:Destroy() end) end
+
+-- ==============================================
+-- ⚙️ CÀI ĐẶT CHUNG
+-- ==============================================
+local CONFIG = {
+    -- HỆ THỐNG KEY
+    MK_ADMIN = "minhdepzai111", -- MẬT KHẨU ADMIN
+    THOI_GIAN_KEY = 86400, -- 86400s = 24H = 1 NGÀY
+    -- FARM COIN
+    TEN_COIN = "Respawning Coin",
+    CACH_DI_CHUYEN = 3, -- 1=Tween | 2=Position | 3=BodyPosition | 4=CFrame
+    TOC_DO = 120,
+    KHOANG_CACH_DUNG = 3,
+    THOI_GIAN_CHO = 0.35,
+    CHU_KY_QUET = 0.1
+}
+
+-- DANH SÁCH KEY HỢP LỆ (KEY + THỜI GIAN HẾT HẠN)
+local KEY_HOP_LE = {
+    {Key = "duyminhv1_macdinh", HetHan = math.huge} -- KEY MẶC ĐỊNH VĨNH VIỄN
+}
+
+-- TRẠNG THÁI
+local Bat = false
+local Noclip = false
+local DangChay = false
+local CoinDaThu = {}
+local BodyPos = nil
+
+-- ==============================================
+-- 🎨 TẠO GIAO DIỆN CHUNG
+-- ==============================================
+local Gui = Instance.new("ScreenGui")
+Gui.Name = "duyminhv1"
+Gui.ResetOnSpawn = false
+Gui.DisplayOrder = 9999999
+Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+Gui.Parent = Player.PlayerGui -- ĐÚNG CHO DELTAX 727.999
+
+-- ==============================================
+-- 🔐 MÀN HÌNH 1: NHẬP KEY CHÍNH
+-- ==============================================
+local ManNhapKey = Instance.new("Frame")
+ManNhapKey.Size = UDim2.new(0, 280, 0, 260)
+ManNhapKey.Position = UDim2.new(0.5, -140, 0.5, -130)
+ManNhapKey.BackgroundColor3 = Color3.fromRGB(10,10,10)
+ManNhapKey.BorderSizePixel = 2
+ManNhapKey.BorderColor3 = Color3.fromRGB(255,0,100)
+ManNhapKey.Active = true
+ManNhapKey.Draggable = true
+ManNhapKey.Parent = Gui
+
+local TieuDeNhap = Instance.new("TextLabel")
+TieuDeNhap.Size = UDim2.new(1,0,0,45)
+TieuDeNhap.BackgroundColor3 = Color3.fromRGB(30,30,30)
+TieuDeNhap.Text = "🔐 DUYMINHV1 | NHẬP KEY"
+TieuDeNhap.TextColor3 = Color3.new(1,1,1)
+TieuDeNhap.Font = Enum.Font.GothamBold
+TieuDeNhap.TextSize = 17
+TieuDeNhap.Parent = ManNhapKey
+
+local ONhapKey = Instance.new("TextBox")
+ONhapKey.Size = UDim2.new(1,-20,0,45)
+ONhapKey.Position = UDim2.new(0,10,0,60)
+ONhapKey.BackgroundColor3 = Color3.fromRGB(25,25,25)
+ONhapKey.TextColor3 = Color3.new(1,1,1)
+ONhapKey.Font = Enum.Font.Gotham
+ONhapKey.TextSize = 15
+ONhapKey.Text = "NHẬP KEY CỦA BẠN..."
+ONhapKey.ClearTextOnFocus = true
+ONhapKey.Parent = ManNhapKey
+
+local NutXacNhanKey = Instance.new("TextButton")
+NutXacNhanKey.Size = UDim2.new(1,-20,0,45)
+NutXacNhanKey.Position = UDim2.new(0,10,0,115)
+NutXacNhanKey.BackgroundColor3 = Color3.fromRGB(0,150,0)
+NutXacNhanKey.Text = "✅ MỞ MENU FARM"
+NutXacNhanKey.TextColor3 = Color3.new(1,1,1)
+NutXacNhanKey.Font = Enum.Font.GothamBold
+NutXacNhanKey.TextSize = 16
+NutXacNhanKey.Parent = ManNhapKey
+
+-- ✅ NÚT MỞ MENU TẠO KEY ADMIN RIÊNG
+local NutMoMenuTaoKey = Instance.new("TextButton")
+NutMoMenuTaoKey.Size = UDim2.new(1,-20,0,35)
+NutMoMenuTaoKey.Position = UDim2.new(0,10,0,170)
+NutMoMenuTaoKey.BackgroundColor3 = Color3.fromRGB(200,150,0)
+NutMoMenuTaoKey.Text = "🔑 ADMIN: TẠO KEY MỚI"
+NutMoMenuTaoKey.TextColor3 = Color3.new(1,1,1)
+NutMoMenuTaoKey.Font = Enum.Font.GothamBold
+NutMoMenuTaoKey.TextSize = 14
+NutMoMenuTaoKey.Parent = ManNhapKey
+
+local ThongBaoNhap = Instance.new("TextLabel")
+ThongBaoNhap.Size = UDim2.new(1,-10,0,30)
+ThongBaoNhap.Position = UDim2.new(0,5,0,215)
+ThongBaoNhap.BackgroundTransparency = 1
+ThongBaoNhap.Text = "💡 KEY MẶC ĐỊNH: duyminhv1_macdinh"
+ThongBaoNhap.TextColor3 = Color3.fromRGB(255,200,0)
+ThongBaoNhap.Font = Enum.Font.Gotham
+ThongBaoNhap.TextSize = 11
+ThongBaoNhap.TextWrapped = true
+ThongBaoNhap.Parent = ManNhapKey
+
+-- ==============================================
+-- 🔑 MÀN HÌNH 2: MENU TẠO KEY RIÊNG CHO ADMIN (ẨN ĐẦU)
+-- ==============================================
+local ManTaoKeyAdmin = Instance.new("Frame")
+ManTaoKeyAdmin.Size = UDim2.new(0, 300, 0, 300)
+ManTaoKeyAdmin.Position = UDim2.new(0.5, -150, 0.5, -150)
+ManTaoKeyAdmin.BackgroundColor3 = Color3.fromRGB(10,10,10)
+ManTaoKeyAdmin.BorderSizePixel = 2
+ManTaoKeyAdmin.BorderColor3 = Color3.fromRGB(255,200,0)
+ManTaoKeyAdmin.Active = true
+ManTaoKeyAdmin.Draggable = true
+ManTaoKeyAdmin.Visible = false -- ẨN ĐẦU, CHỈ HIỆN KHI BẤM NÚT ADMIN
+ManTaoKeyAdmin.Parent = Gui
+
+local TieuDeTao = Instance.new("TextLabel")
+TieuDeTao.Size = UDim2.new(1,0,0,45)
+TieuDeTao.BackgroundColor3 = Color3.fromRGB(50,40,0)
+TieuDeTao.Text = "👑 MENU ADMIN | TẠO KEY 1 NGÀY"
+TieuDeTao.TextColor3 = Color3.new(1,1,1)
+TieuDeTao.Font = Enum.Font.GothamBold
+TieuDeTao.TextSize = 16
+TieuDeTao.Parent = ManTaoKeyAdmin
+
+local ONhapMK = Instance.new("TextBox")
+ONhapMK.Size = UDim2.new(1,-20,0,40)
+ONhapMK.Position = UDim2.new(0,10,0,60)
+ONhapMK.BackgroundColor3 = Color3.fromRGB(25,25,25)
+ONhapMK.TextColor3 = Color3.new(1,1,1)
+ONhapMK.Font = Enum.Font.Gotham
+ONhapMK.TextSize = 14
+ONhapMK.Text = "NHẬP MẬT KHẨU ADMIN..."
+ONhapMK.ClearTextOnFocus = true
+ONhapMK.PasswordChar = "*"
+ONhapMK.Parent = ManTaoKeyAdmin
+
+local NutXacNhanMK = Instance.new("TextButton")
+NutXacNhanMK.Size = UDim2.new(1,-20,0,40)
+NutXacNhanMK.Position = UDim2.new(0,10,0,110)
+NutXacNhanMK.BackgroundColor3 = Color3.fromRGB(200,150,0)
+NutXacNhanMK.Text = "🔓 XÁC NHẬN & TẠO KEY"
+NutXacNhanMK.TextColor3 = Color3.new(1,1,1)
+NutXacNhanMK.Font = Enum.Font.GothamBold
+NutXacNhanMK.TextSize = 15
+NutXacNhanMK.Parent = ManTaoKeyAdmin
+
+local OKeyVuaTao = Instance.new("TextBox")
+OKeyVuaTao.Size = UDim2.new(1,-20,0,45)
+OKeyVuaTao.Position = UDim2.new(0,10,0,160)
+OKeyVuaTao.BackgroundColor3 = Color3.fromRGB(0,50,0)
+OKeyVuaTao.TextColor3 = Color3.fromRGB(0,255,100)
+OKeyVuaTao.Font = Enum.Font.GothamBold
+OKeyVuaTao.TextSize = 14
+OKeyVuaTao.Text = "KEY SẼ HIỆN Ở ĐÂY (HẾT HẠN 24H)"
+OKeyVuaTao.ReadOnly = true
+OKeyVuaTao.Parent = ManTaoKeyAdmin
+
+local NutCopyKey = Instance.new("TextButton")
+NutCopyKey.Size = UDim2.new(0.48,-5,0,35)
+NutCopyKey.Position = UDim2.new(0,10,0,215)
+NutCopyKey.BackgroundColor3 = Color3.fromRGB(0,100,200)
+NutCopyKey.Text = "📋 COPY KEY"
+NutCopyKey.TextColor3 = Color3.new(1,1,1)
+NutCopyKey.Font = Enum.Font.GothamBold
+NutCopyKey.TextSize = 14
+NutCopyKey.Parent = ManTaoKeyAdmin
+
+-- ✅ NÚT QUAY LẠI MÀN HÌNH NHẬP KEY
+local NutQuayLai = Instance.new("TextButton")
+NutQuayLai.Size = UDim2.new(0.48,-5,0,35)
+NutQuayLai.Position = UDim2.new(0.52,0,0,215)
+NutQuayLai.BackgroundColor3 = Color3.fromRGB(100,100,100)
+NutQuayLai.Text = "⬅️ QUAY LẠI"
+NutQuayLai.TextColor3 = Color3.new(1,1,1)
+NutQuayLai.Font = Enum.Font.GothamBold
+NutQuayLai.TextSize = 14
+NutQuayLai.Parent = ManTaoKeyAdmin
+
+local ThongBaoTao = Instance.new("TextLabel")
+ThongBaoTao.Size = UDim2.new(1,-10,0,25)
+ThongBaoTao.Position = UDim2.new(0,5,1,-30)
+ThongBaoTao.BackgroundTransparency = 1
+ThongBaoTao.Text = "✅ MỖI KEY TẠO RA DÙNG ĐƯỢC ĐÚNG 1 NGÀY"
+ThongBaoTao.TextColor3 = Color3.fromRGB(0,255,100)
+ThongBaoTao.Font = Enum.Font.Gotham
+ThongBaoTao.TextSize = 11
+ThongBaoTao.Parent = ManTaoKeyAdmin
+
+-- ==============================================
+-- 🚜 MÀN HÌNH 3: MENU CHÍNH FARM COIN (ẨN ĐẦU)
+-- ==============================================
+local MenuFarm = Instance.new("Frame")
+MenuFarm.Size = UDim2.new(0, 250, 0, 220)
+MenuFarm.Position = UDim2.new(0.02, 0, 0.35, 0)
+MenuFarm.BackgroundColor3 = Color3.fromRGB(10,10,10)
+MenuFarm.BorderSizePixel = 2
+MenuFarm.BorderColor3 = Color3.fromRGB(0,255,150)
+MenuFarm.Active = true
+MenuFarm.Draggable = true
+MenuFarm.Visible = false
+MenuFarm.Parent = Gui
+
+local TieuDeFarm = Instance.new("TextLabel")
+TieuDeFarm.Size = UDim2.new(1,0,0,40)
+TieuDeFarm.BackgroundColor3 = Color3.fromRGB(30,30,30)
+TieuDeFarm.Text = "✅ DUYMINHV1 | AUTO COIN BDV2"
+TieuDeFarm.TextColor3 = Color3.new(1,1,1)
+TieuDeFarm.Font = Enum.Font.GothamBold
+TieuDeFarm.TextSize = 15
+TieuDeFarm.Parent = MenuFarm
+
+local NutBatTat = Instance.new("TextButton")
+NutBatTat.Size = UDim2.new(1,-20,0,50)
+NutBatTat.Position = UDim2.new(0,10,0,50)
+NutBatTat.BackgroundColor3 = Color3.fromRGB(180,0,0)
+NutBatTat.Text = "🔴 TẮT AUTO"
+NutBatTat.TextColor3 = Color3.new(1,1,1)
+NutBatTat.Font = Enum.Font.GothamBold
+NutBatTat.TextSize = 18
+NutBatTat.Parent = MenuFarm
+
+local NutNoclip = Instance.new("TextButton")
+NutNoclip.Size = UDim2.new(1,-20,0,35)
+NutNoclip.Position = UDim2.new(0,10,0,110)
+NutNoclip.BackgroundColor3 = Color3.fromRGB(100,100,100)
+NutNoclip.Text = "👻 NOCLIP: TẮT"
+NutNoclip.TextColor3 = Color3.new(1,1,1)
+NutNoclip.Font = Enum.Font.Gotham
+NutNoclip.TextSize = 14
+NutNoclip.Parent = MenuFarm
+
+local NutReset = Instance.new("TextButton")
+NutReset.Size = UDim2.new(1,-20,0,30)
+NutReset.Position = UDim2.new(0,10,0,155)
+NutReset.BackgroundColor3 = Color3.fromRGB(60,60,60)
+NutReset.Text = "🔄 RESET TÌM COIN"
+NutReset.TextColor3 = Color3.new(1,1,1)
+NutReset.Font = Enum.Font.Gotham
+NutReset.TextSize = 13
+NutReset.Parent = MenuFarm
+
+local TrangThai = Instance.new("TextLabel")
+TrangThai.Size = UDim2.new(1,-10,0,35)
+TrangThai.Position = UDim2.new(0,5,0,190)
+TrangThai.BackgroundTransparency = 1
+TrangThai.Text = "✅ SẴN SÀNG - LÊN XE RỒI BẤM BẬT"
+TrangThai.TextColor3 = Color3.fromRGB(0,255,100)
+TrangThai.Font = Enum.Font.Gotham
+TrangThai.TextSize = 12
+TrangThai.TextWrapped = true
+TrangThai.Parent = MenuFarm
+
+-- ==============================================
+-- 🔑 LOGIC CHUYỂN MÀN HÌNH & HỆ THỐNG KEY
+-- ==============================================
+-- HÀM TẠO KEY NGẪU NHIÊN + HẾT HẠN 24H
+local function TaoKey()
+    local C = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    local K = "DMV1_"
+    for i=1,12 do K = K..string.sub(C, math.random(1,#C), math.random(1,#C)) end
+    return K, os.time() + CONFIG.THOI_GIAN_KEY
+end
+
+-- HÀM KIỂM TRA KEY CÒN HẠN
+local function CheckKey(K)
+    for i=#KEY_HOP_LE,1,-1 do if os.time()>=KEY_HOP_LE[i].HetHan then table.remove(KEY_HOP_LE,i) end end
+    for _, d in pairs(KEY_HOP_LE) do
+        if d.Key==K and os.time()<d.HetHan then
+            local c = d.HetHan-os.time()
+            return true, math.floor(c/3600), math.floor((c%3600)/60)
+        end
+    end
+    return false,0,0
+end
+
+-- ✅ CHUYỂN MÀN HÌNH: NHẬP KEY → MENU TẠO KEY ADMIN
+NutMoMenuTaoKey.MouseButton1Click:Connect(function()
+    ManNhapKey.Visible = false
+    ManTaoKeyAdmin.Visible = true
+    ThongBaoTao.Text = "✅ NHẬP MK ADMIN ĐỂ TẠO KEY 1 NGÀY"
+    ThongBaoTao.TextColor3 = Color3.fromRGB(0,255,100)
+end)
+
+-- ✅ CHUYỂN MÀN HÌNH: MENU TẠO KEY → QUAY LẠI NHẬP KEY
+NutQuayLai.MouseButton1Click:Connect(function()
+    ManTaoKeyAdmin.Visible = false
+    ManNhapKey.Visible = true
+    ONhapMK.Text = ""
+    OKeyVuaTao.Text = "KEY SẼ HIỆN Ở ĐÂY (HẾT HẠN 24H)"
+end)
+
+-- ✅ ADMIN XÁC NHẬN MK → TẠO KEY MỚI
+NutXacNhanMK.MouseButton1Click:Connect(function()
+    if ONhapMK.Text == CONFIG.MK_ADMIN then
+        local KeyMoi, HetHan = TaoKey()
+        table.insert(KEY_HOP_LE, {Key=KeyMoi, HetHan=HetHan})
+        OKeyVuaTao.Text = KeyMoi
+        ThongBaoTao.Text = "✅ TẠO THÀNH CÔNG! KEY HẾT HẠN SAU 24 TIẾNG"
+        ThongBaoTao.TextColor3 = Color3.fromRGB(0,255,100)
+    else
+        ThongBaoTao.Text = "❌ SAI MẬT KHẨU ADMIN! THỬ LẠI"
+        ThongBaoTao.TextColor3 = Color3.fromRGB(255,0,0)
+        OKeyVuaTao.Text = "KEY SẼ HIỆN Ở ĐÂY (HẾT HẠN 24H)"
+    end
+end)
+
+-- ✅ COPY KEY VỪA TẠO
+NutCopyKey.MouseButton1Click:Connect(function()
+    if string.sub(OKeyVuaTao.Text,1,5)=="DMV1_" then
+        setclipboard(OKeyVuaTao.Text)
+        ThongBaoTao.Text = "📋 ĐÃ COPY KEY VÀO BỘ NHỚ!"
+        ThongBaoTao.TextColor3 = Color3.fromRGB(0,200,255)
+    end
+end)
+
+-- ✅ NHẬP KEY → MỞ MENU FARM
+NutXacNhanKey.MouseButton1Click:Connect(function()
+    local Ok, G, P = CheckKey(ONhapKey.Text)
+    if Ok then
+        ManNhapKey.Visible = false
+        MenuFarm.Visible = true
+        if G>=1 then TrangThai.Text = "✅ KEY CÒN "..G.."G"..P.."P | LÊN XE BẤM BẬT"
+        else TrangThai.Text = "✅ KEY CÒN "..P.." PHÚT | LÊN XE BẤM BẬT" end
+    else
+        ThongBaoNhap.Text = "❌ KEY SAI HOẶC ĐÃ HẾT HẠN!"
+        ThongBaoNhap.TextColor3 = Color3.fromRGB(255,0,0)
+    end
+end)
+
+-- ==============================================
+-- 🚜 LOGIC AUTO COIN - GIỮ NGUYÊN ĐÃ FIX DI CHUYỂN
+-- ==============================================
+local function LayGoc()
+    if not Player.Character then return nil end
+    local Xe = Player.Character:FindFirstChildWhichIsA("VehicleSeat")
+    if Xe then
+        local M = Xe.Parent
+        if M and M:IsA("Model") and M.PrimaryPart then return M.PrimaryPart,"XE" end
+        return Xe,"XE"
+    end
+    local R = Player.Character:FindFirstChild("HumanoidRootPart")
+    return R and R or nil, R and "NGUOI" or nil
+end
+
+local function TimCoin(Vi)
+    if not Vi then return nil,0,0 end
+    local C,KN,T = nil,math.huge,0
+    for _,v in pairs(workspace:GetDescendants()) do
+        if v:IsA("BasePart") and v.Name==CONFIG.TEN_COIN and v.Transparency<0.9 and not CoinDaThu[v] then
+            T=T+1 local k=(v.Position-Vi).Magnitude
+            if k<KN then KN=k C=v end
+        end
+    end
+    return C,KN,T
+end
+
+local function DiChuyen(D,P)
+    if not P or not D then return end
+    local V = D+Vector3.new(0,2.5,0)
+    if CONFIG.CACH_DI_CHUYEN==1 then pcall(function()
+        local t=math.max(0.1,(P.Position-V).Magnitude/CONFIG.TOC_DO)
+        TS:Create(P,TweenInfo.new(t,Enum.EasingStyle.Linear),{CFrame=CFrame.new(V)}):Play()
+    end)
+    elseif CONFIG.CACH_DI_CHUYEN==2 then pcall(function() P.Position=V end)
+    elseif CONFIG.CACH_DI_CHUYEN==3 then pcall(function()
+        if BodyPos then pcall(function() BodyPos:Destroy() end) end
+        BodyPos=Instance.new("BodyPosition")
+        BodyPos.MaxForce=Vector3.new(math.huge,math.huge,math.huge)
+        BodyPos.P=CONFIG.TOC_DO*10 BodyPos.D=120 BodyPos.Position=V BodyPos.Parent=P
+        local s=tick()
+        while (P.Position-V).Magnitude>CONFIG.KHOANG_CACH_DUNG do
+            task.wait(0.05) if tick()-s>3 then break end
+        end
+        pcall(function() BodyPos:Destroy() end) BodyPos=nil
+    end)
+    elseif CONFIG.CACH_DI_CHUYEN==4 then pcall(function() P.CFrame=CFrame.new(V) end) end
+end
+
+local function Chay()
+    if DangChay then return end DangChay=true
+    task.spawn(function()
+        while Bat do
+            local Goc,Loai = LayGoc()
+            if not Goc then TrangThai.Text="⏳ CHỜ XE/NV..." TrangThai.TextColor3=Color3.fromRGB(255,200,0) task.wait(0.5) continue end
+            local Coin,KC,Tong = TimCoin(Goc.Position)
+            if not Coin then TrangThai.Text="🪙 HẾT COIN | CHỜ SPAWN..." TrangThai.TextColor3=Color3.fromRGB(255,150,0) table.clear(CoinDaThu) task.wait(1) continue end
+            if KC<=CONFIG.KHOANG_CACH_DUNG then
+                CoinDaThu[Coin]=true TrangThai.Text="✅ THU COIN | CÒN: "..(Tong-1).." | "..Loai
+                TrangThai.TextColor3=Color3.fromRGB(0,255,100) task.wait(CONFIG.THOI_GIAN_CHO) continue
+            end
+            TrangThai.Text="🪙 ĐẾN COIN | KC: "..math.floor(KC).." | TỔNG: "..Tong
+            TrangThai.TextColor3=Color3.fromRGB(0,200,255) DiChuyen(Coin.Position,Goc)
+            task.wait(CONFIG.CHU_KY_QUET)
+        end
+        DangChay=false
+    end)
+end
+
+-- NOCLIP
+local NCC = nil
+local function BatNC()
+    NCC=RS.Stepped:Connect(function()
+        if not Noclip then return end
+        local G=select(1,LayGoc()) if not G then return end
+        local T=G.Parent and G.Parent:IsA("Model") and G.Parent:GetDescendants() or {G}
+        for _,p in pairs(T) do if p:IsA("BasePart") then p.CanCollide=false end end
+    end)
+end
+
+-- SỰ KIỆN NÚT FARM
+NutBatTat.MouseButton1Click:Connect(function()
+    Bat=not Bat
+    if Bat then NutBatTat.BackgroundColor3=Color3.fromRGB(0,180,0) NutBatTat.Text="🟢 ĐANG CHẠY" table.clear(CoinDaThu) Chay()
+    else
+        NutBatTat.BackgroundColor3=Color3.fromRGB(180,0,0) NutBatTat.Text="🔴 TẮT AUTO"
+        if BodyPos then pcall(function() BodyPos:Destroy() end) BodyPos=nil end
+        local G=select(1,LayGoc()) if G then G.Velocity=Vector3.new() end
+        TrangThai.Text="⏹️ ĐÃ DỪA" TrangThai.TextColor3=Color3.fromRGB(255,200,0)
+    end
+end)
+
+NutNoclip.MouseButton1Click:Connect(function()
+    Noclip=not Noclip
+    if Noclip then NutNoclip.BackgroundColor3=Color3.fromRGB(0,150,200) NutNoclip.Text="👻 NOCLIP: BẬT" BatNC()
+    else NutNoclip.BackgroundColor3=Color3.fromRGB(100,100,100) NutNoclip.Text="👻 NOCLIP: TẮT" if NCC then NCC:Disconnect() NCC=nil end end
+end)
+
+NutReset.MouseButton1Click:Connect(function()
+    table.clear(CoinDaThu) if BodyPos then pcall(function() BodyPos:Destroy() end) BodyPos=nil end
+    TrangThai.Text="🔄 ĐÃ RESET" TrangThai.TextColor3=Color3.fromRGB(255,255,0)
+end)
+
+-- RESET KHI NHÂN VẬT MỚI
+Player.CharacterAdded:Connect(function()
+    Bat=false Noclip=false
+    NutBatTat.BackgroundColor3=Color3.fromRGB(180,0,0) NutBatTat.Text="🔴 TẮT AUTO"
+    NutNoclip.BackgroundColor3=Color3.fromRGB(100,100,100) NutNoclip.Text="👻 NOCLIP: TẮT"
+    if NCC then NCC:Disconnect() NCC=nil end
+    if BodyPos then pcall(function() BodyPos:Destroy() end) BodyPos=nil end
+    table.clear(CoinDaThu) task.wait(2)
+    TrangThai.Text="🔄 NHÂN VẬT MỚI - LÊN XE BẤM BẬT" TrangThai.TextColor3=Color3.fromRGB(0,200,255)
+end)
+
+print("✅ DUYMINHV1 ĐÃ TẢI | ADMIN MK: minhdepzai111 | KEY 1 NGÀY")
