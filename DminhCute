@@ -1,4 +1,4 @@
---// DMINHPRIME | ESP VIP + AUTO CHÉM TOOL + CHẠY NHANH | Universal | Rayfield | Delta X (Mobile) | UNC
+--// DMINHPRIME | ESP VIP + AUTO CHÉM TOOL + CHẠY NHANH | Universal | Rayfield | Delta X (Mobile) | UNC | KEY
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -18,18 +18,20 @@ if not Drawing or not Drawing.new then
 	return
 end
 
+local KEY = "DuyMinhDepTrai"
 local FONT = (Drawing.Fonts and Drawing.Fonts.UI) or 1
 local WINDOW_TITLE = "WELCOME TO DMINHPRIME"
 
 local HAS_FIRESIGNAL = typeof(firesignal) == "function"
 
+--// Tất cả chức năng mặc định TẮT
 local CFG = {
 	Master = false,
 	MaxDistance = 1500,
-	Box = { On = true, Color = Color3.fromRGB(0, 230, 255) },
-	Name = { On = true, Color = Color3.fromRGB(255, 255, 255) },
+	Box = { On = false, Color = Color3.fromRGB(0, 230, 255) },
+	Name = { On = false, Color = Color3.fromRGB(255, 255, 255) },
 	Skeleton = { On = false, Color = Color3.fromRGB(0, 255, 120) },
-	Health = { On = true, Color = Color3.fromRGB(0, 255, 120) },
+	Health = { On = false, Color = Color3.fromRGB(0, 255, 120) },
 	Line = { On = false, Color = Color3.fromRGB(255, 200, 0) },
 }
 
@@ -37,12 +39,12 @@ local CombatCFG = {
 	AutoSlash = false,
 	Interval = 0.1,
 	Range = 12,
-	AutoAim = true,
+	AutoAim = false,
 	RemoteName = "",
 }
 
 local SpeedCFG = {
-	On = true,
+	On = false,
 	Value = 35,
 }
 
@@ -51,8 +53,9 @@ local Caches = {}
 local ToggleGui = nil
 local Rayfield = nil
 local Window = nil
+local espConn = nil
+local speedConn = nil
 local slashToken = 0
-local slashThread = nil
 
 local baseWalkSpeed = 16
 local lastHumanoid = nil
@@ -117,7 +120,7 @@ local BOX_SIGNS = {
 	Vector3.new(1, 1, -1), Vector3.new(1, 1, 1),
 }
 
---// Cache Drawing
+--// ===== CACHE DRAWING =====
 local function newCache()
 	local c = {}
 	c.Box = Drawing.new("Square")
@@ -181,7 +184,7 @@ local function destroyCache(plr)
 	Caches[plr] = nil
 end
 
---// Cập nhật ESP cho từng người chơi
+--// ===== ESP: CẬP NHẬT TỪNG NGƯỜI CHƠI =====
 local function updatePlayer(plr, cam, vp)
 	local cache = Caches[plr]
 	local char = plr.Character
@@ -283,21 +286,36 @@ local function updatePlayer(plr, cam, vp)
 	end
 end
 
-track(RunService.RenderStepped:Connect(function()
-	local cam = workspace.CurrentCamera
-	if not cam then return end
-	local vp = cam.ViewportSize
-	for _, plr in ipairs(Players:GetPlayers()) do
-		if plr ~= LocalPlayer then
-			pcall(updatePlayer, plr, cam, vp)
+--// Bật/tắt ESP: chỉ kết nối RenderStepped khi bật
+local function setESP(on)
+	CFG.Master = on
+	if on then
+		if not espConn then
+			espConn = RunService.RenderStepped:Connect(function()
+				local cam = workspace.CurrentCamera
+				if not cam then return end
+				local vp = cam.ViewportSize
+				for _, plr in ipairs(Players:GetPlayers()) do
+					if plr ~= LocalPlayer then
+						pcall(updatePlayer, plr, cam, vp)
+					end
+				end
+			end)
+		end
+	else
+		if espConn then
+			espConn:Disconnect()
+			espConn = nil
+		end
+		for _, c in pairs(Caches) do
+			hideCache(c)
 		end
 	end
-end))
+end
 
 track(Players.PlayerRemoving:Connect(destroyCache))
 
 --// ===== CHẠY NHANH =====
-
 local function getHumanoid()
 	local ch = LocalPlayer.Character
 	return ch and ch:FindFirstChildOfClass("Humanoid")
@@ -318,10 +336,6 @@ local function applySpeed()
 	end
 end
 
-track(RunService.Heartbeat:Connect(function()
-	pcall(applySpeed)
-end))
-
 local function restoreSpeed()
 	local hum = getHumanoid()
 	if hum then
@@ -331,8 +345,25 @@ local function restoreSpeed()
 	end
 end
 
---// ===== CHIẾN ĐẤU: AUTO CHÉM BẰNG TOOL =====
+--// Bật/tắt chạy nhanh: chỉ kết nối Heartbeat khi bật
+local function setSpeed(on)
+	SpeedCFG.On = on
+	if on then
+		if not speedConn then
+			speedConn = RunService.Heartbeat:Connect(function()
+				pcall(applySpeed)
+			end)
+		end
+	else
+		if speedConn then
+			speedConn:Disconnect()
+			speedConn = nil
+		end
+		restoreSpeed()
+	end
+end
 
+--// ===== CHIẾN ĐẤU: AUTO CHÉM BẰNG TOOL =====
 local function getMyRoot()
 	local ch = LocalPlayer.Character
 	return ch and ch:FindFirstChild("HumanoidRootPart")
@@ -438,7 +469,7 @@ end
 local function startAutoSlash()
 	slashToken += 1
 	local myToken = slashToken
-	slashThread = task.spawn(function()
+	task.spawn(function()
 		while CombatCFG.AutoSlash and slashToken == myToken do
 			pcall(performSlash)
 			task.wait(CombatCFG.Interval)
@@ -480,14 +511,23 @@ local function makeDraggable(btn)
 	end))
 end
 
---// Tạo cửa sổ Rayfield
+--// Tạo cửa sổ Rayfield có key system (key: DuyMinhDepTrai)
 Window = Rayfield:CreateWindow({
 	Name = WINDOW_TITLE,
 	LoadingTitle = "DMINHPRIME",
 	LoadingSubtitle = "ESP VIP",
 	ConfigurationSaving = { Enabled = false },
 	Discord = { Enabled = false },
-	KeySystem = false,
+	KeySystem = true,
+	KeySettings = {
+		Title = "DMINHPRIME",
+		Subtitle = "Key System",
+		Note = "Nhập key để mở script",
+		FileName = "DMINHPRIME_Key",
+		SaveKey = true,
+		GrabKeyFromSite = false,
+		Key = { KEY },
+	},
 })
 
 --// TAB 1: ĐỊNH VỊ
@@ -500,7 +540,7 @@ EspTab:CreateToggle({
 	CurrentValue = false,
 	Flag = "ESP_Master",
 	Callback = function(v)
-		CFG.Master = v
+		setESP(v)
 	end,
 })
 
@@ -519,7 +559,7 @@ EspTab:CreateSlider({
 EspTab:CreateSection("ESP BOX")
 EspTab:CreateToggle({
 	Name = "ESP Box",
-	CurrentValue = CFG.Box.On,
+	CurrentValue = false,
 	Flag = "ESP_Box",
 	Callback = function(v)
 		CFG.Box.On = v
@@ -537,7 +577,7 @@ EspTab:CreateColorPicker({
 EspTab:CreateSection("ESP NAME")
 EspTab:CreateToggle({
 	Name = "ESP Name",
-	CurrentValue = CFG.Name.On,
+	CurrentValue = false,
 	Flag = "ESP_Name",
 	Callback = function(v)
 		CFG.Name.On = v
@@ -555,7 +595,7 @@ EspTab:CreateColorPicker({
 EspTab:CreateSection("ESP SKELETON")
 EspTab:CreateToggle({
 	Name = "ESP Skeleton",
-	CurrentValue = CFG.Skeleton.On,
+	CurrentValue = false,
 	Flag = "ESP_Skeleton",
 	Callback = function(v)
 		CFG.Skeleton.On = v
@@ -573,7 +613,7 @@ EspTab:CreateColorPicker({
 EspTab:CreateSection("ESP HEALTH")
 EspTab:CreateToggle({
 	Name = "ESP Health",
-	CurrentValue = CFG.Health.On,
+	CurrentValue = false,
 	Flag = "ESP_Health",
 	Callback = function(v)
 		CFG.Health.On = v
@@ -591,7 +631,7 @@ EspTab:CreateColorPicker({
 EspTab:CreateSection("ESP LINE (TRACER)")
 EspTab:CreateToggle({
 	Name = "ESP Line",
-	CurrentValue = CFG.Line.On,
+	CurrentValue = false,
 	Flag = "ESP_Line",
 	Callback = function(v)
 		CFG.Line.On = v
@@ -623,13 +663,10 @@ CombatTab:CreateSection("CHẠY NHANH")
 
 CombatTab:CreateToggle({
 	Name = "Chạy nhanh",
-	CurrentValue = SpeedCFG.On,
+	CurrentValue = false,
 	Flag = "Combat_Speed",
 	Callback = function(v)
-		SpeedCFG.On = v
-		if not v then
-			restoreSpeed()
-		end
+		setSpeed(v)
 	end,
 })
 
@@ -652,8 +689,8 @@ CombatTab:CreateToggle({
 	CurrentValue = false,
 	Flag = "Combat_AutoSlash",
 	Callback = function(v)
-		CombatCFG.AutoSlash = v
 		if v then
+			CombatCFG.AutoSlash = true
 			if not HAS_FIRESIGNAL then
 				Rayfield:Notify({
 					Title = "DMINHPRIME",
@@ -670,7 +707,7 @@ CombatTab:CreateToggle({
 
 CombatTab:CreateToggle({
 	Name = "Tự quay mặt về mục tiêu",
-	CurrentValue = CombatCFG.AutoAim,
+	CurrentValue = false,
 	Flag = "Combat_AutoAim",
 	Callback = function(v)
 		CombatCFG.AutoAim = v
@@ -756,7 +793,7 @@ task.spawn(function()
 	corner.Parent = btn
 
 	local visible = true
-	btn.Activated:Connect(function()
+	track(btn.Activated:Connect(function()
 		visible = not visible
 		if rfGui then
 			rfGui.Enabled = visible
@@ -764,17 +801,16 @@ task.spawn(function()
 			rfGui = findRayfieldGui()
 			if rfGui then rfGui.Enabled = visible end
 		end
-	end)
+	end))
 
 	makeDraggable(btn)
 end)
 
 --// Gỡ script sạch sẽ
 local function unload()
+	setESP(false)
+	setSpeed(false)
 	stopAutoSlash()
-	if SpeedCFG.On then
-		restoreSpeed()
-	end
 	for _, conn in ipairs(Connections) do
 		pcall(function()
 			conn:Disconnect()
@@ -799,6 +835,6 @@ env.DMINHPRIME_UNLOAD = unload
 
 Rayfield:Notify({
 	Title = "DMINHPRIME",
-	Content = "Đã tải ESP VIP + Auto Chém + Chạy Nhanh 35. Bấm ☰ để bật/tắt menu.",
+	Content = "Key hợp lệ. Mọi chức năng đang TẮT, bật khi cần. Bấm ☰ để ẩn/hiện menu.",
 	Duration = 4,
 })
