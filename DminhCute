@@ -1,0 +1,804 @@
+--// DMINHPRIME | ESP VIP + AUTO CHÉM TOOL + CHẠY NHANH | Universal | Rayfield | Delta X (Mobile) | UNC
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CoreGui = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
+local env = (getgenv and getgenv()) or _G
+
+if env.DMINHPRIME_UNLOAD then
+	pcall(env.DMINHPRIME_UNLOAD)
+end
+
+if not Drawing or not Drawing.new then
+	warn("[DMINHPRIME] Executor không hỗ trợ Drawing API")
+	return
+end
+
+local FONT = (Drawing.Fonts and Drawing.Fonts.UI) or 1
+local WINDOW_TITLE = "WELCOME TO DMINHPRIME"
+
+local HAS_FIRESIGNAL = typeof(firesignal) == "function"
+
+local CFG = {
+	Master = false,
+	MaxDistance = 1500,
+	Box = { On = true, Color = Color3.fromRGB(0, 230, 255) },
+	Name = { On = true, Color = Color3.fromRGB(255, 255, 255) },
+	Skeleton = { On = false, Color = Color3.fromRGB(0, 255, 120) },
+	Health = { On = true, Color = Color3.fromRGB(0, 255, 120) },
+	Line = { On = false, Color = Color3.fromRGB(255, 200, 0) },
+}
+
+local CombatCFG = {
+	AutoSlash = false,
+	Interval = 0.1,
+	Range = 12,
+	AutoAim = true,
+	RemoteName = "",
+}
+
+local SpeedCFG = {
+	On = true,
+	Value = 35,
+}
+
+local Connections = {}
+local Caches = {}
+local ToggleGui = nil
+local Rayfield = nil
+local Window = nil
+local slashToken = 0
+local slashThread = nil
+
+local baseWalkSpeed = 16
+local lastHumanoid = nil
+
+local function track(conn)
+	table.insert(Connections, conn)
+	return conn
+end
+
+local function protectParent(gui)
+	local ok = false
+	if gethui then
+		ok = pcall(function()
+			gui.Parent = gethui()
+		end)
+	end
+	if not ok or not gui.Parent then
+		gui.Parent = CoreGui
+	end
+end
+
+--// Tải Rayfield
+local okLoad, lib = pcall(function()
+	return loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+end)
+if not okLoad or not lib then
+	warn("[DMINHPRIME] Không tải được Rayfield, kiểm tra kết nối hoặc executor")
+	return
+end
+Rayfield = lib
+
+--// Cấu trúc xương
+local SKELETON_R15 = {
+	{ "Head", "UpperTorso" },
+	{ "UpperTorso", "LowerTorso" },
+	{ "UpperTorso", "LeftUpperArm" },
+	{ "LeftUpperArm", "LeftLowerArm" },
+	{ "LeftLowerArm", "LeftHand" },
+	{ "UpperTorso", "RightUpperArm" },
+	{ "RightUpperArm", "RightLowerArm" },
+	{ "RightLowerArm", "RightHand" },
+	{ "LowerTorso", "LeftUpperLeg" },
+	{ "LeftUpperLeg", "LeftLowerLeg" },
+	{ "LeftLowerLeg", "LeftFoot" },
+	{ "LowerTorso", "RightUpperLeg" },
+	{ "RightUpperLeg", "RightLowerLeg" },
+	{ "RightLowerLeg", "RightFoot" },
+}
+
+local SKELETON_R6 = {
+	{ "Head", "Torso" },
+	{ "Torso", "Left Arm" },
+	{ "Torso", "Right Arm" },
+	{ "Torso", "Left Leg" },
+	{ "Torso", "Right Leg" },
+}
+
+local BOX_SIGNS = {
+	Vector3.new(-1, -1, -1), Vector3.new(-1, -1, 1),
+	Vector3.new(-1, 1, -1), Vector3.new(-1, 1, 1),
+	Vector3.new(1, -1, -1), Vector3.new(1, -1, 1),
+	Vector3.new(1, 1, -1), Vector3.new(1, 1, 1),
+}
+
+--// Cache Drawing
+local function newCache()
+	local c = {}
+	c.Box = Drawing.new("Square")
+	c.Box.Thickness = 1.5
+	c.Box.Filled = false
+	c.Box.Visible = false
+
+	c.Name = Drawing.new("Text")
+	c.Name.Center = true
+	c.Name.Outline = true
+	c.Name.Size = 13
+	c.Name.Font = FONT
+	c.Name.Visible = false
+
+	c.Line = Drawing.new("Line")
+	c.Line.Thickness = 1.2
+	c.Line.Visible = false
+
+	c.HpBg = Drawing.new("Square")
+	c.HpBg.Filled = true
+	c.HpBg.Color = Color3.new(0, 0, 0)
+	c.HpBg.Transparency = 0.5
+	c.HpBg.Visible = false
+
+	c.HpFill = Drawing.new("Square")
+	c.HpFill.Filled = true
+	c.HpFill.Visible = false
+
+	c.Bones = {}
+	for i = 1, #SKELETON_R15 do
+		local bone = Drawing.new("Line")
+		bone.Thickness = 1.2
+		bone.Visible = false
+		c.Bones[i] = bone
+	end
+	return c
+end
+
+local function hideCache(c)
+	c.Box.Visible = false
+	c.Name.Visible = false
+	c.Line.Visible = false
+	c.HpBg.Visible = false
+	c.HpFill.Visible = false
+	for _, bone in ipairs(c.Bones) do
+		bone.Visible = false
+	end
+end
+
+local function destroyCache(plr)
+	local c = Caches[plr]
+	if not c then return end
+	c.Box:Remove()
+	c.Name:Remove()
+	c.Line:Remove()
+	c.HpBg:Remove()
+	c.HpFill:Remove()
+	for _, bone in ipairs(c.Bones) do
+		bone:Remove()
+	end
+	Caches[plr] = nil
+end
+
+--// Cập nhật ESP cho từng người chơi
+local function updatePlayer(plr, cam, vp)
+	local cache = Caches[plr]
+	local char = plr.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local dist = root and (cam.CFrame.Position - root.Position).Magnitude or math.huge
+
+	if not (CFG.Master and char and hum and root and hum.Health > 0 and dist <= CFG.MaxDistance) then
+		if cache then hideCache(cache) end
+		return
+	end
+
+	local rootScreen, onScreen = cam:WorldToViewportPoint(root.Position)
+	if not onScreen then
+		if cache then hideCache(cache) end
+		return
+	end
+
+	if not cache then
+		cache = newCache()
+		Caches[plr] = cache
+	end
+
+	--// Bounding box 2D
+	local cf, size = char:GetBoundingBox()
+	local half = size * 0.5
+	local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
+	for _, sign in ipairs(BOX_SIGNS) do
+		local s = cam:WorldToViewportPoint(cf:PointToWorldSpace(sign * half))
+		minX = math.min(minX, s.X)
+		minY = math.min(minY, s.Y)
+		maxX = math.max(maxX, s.X)
+		maxY = math.max(maxY, s.Y)
+	end
+	local w, h = maxX - minX, maxY - minY
+
+	--// Box
+	if CFG.Box.On then
+		cache.Box.Position = Vector2.new(minX, minY)
+		cache.Box.Size = Vector2.new(w, h)
+		cache.Box.Color = CFG.Box.Color
+		cache.Box.Visible = true
+	else
+		cache.Box.Visible = false
+	end
+
+	--// Tên + khoảng cách
+	if CFG.Name.On then
+		cache.Name.Text = string.format("%s [%dm]", plr.DisplayName or plr.Name, math.floor(dist))
+		cache.Name.Position = Vector2.new(minX + w / 2, minY - 16)
+		cache.Name.Color = CFG.Name.Color
+		cache.Name.Visible = true
+	else
+		cache.Name.Visible = false
+	end
+
+	--// Máu
+	if CFG.Health.On then
+		local ratio = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
+		local barX = minX - 6
+		cache.HpBg.Position = Vector2.new(barX - 1, minY - 1)
+		cache.HpBg.Size = Vector2.new(4, h + 2)
+		cache.HpBg.Visible = true
+		cache.HpFill.Position = Vector2.new(barX, minY + h * (1 - ratio))
+		cache.HpFill.Size = Vector2.new(2, h * ratio)
+		cache.HpFill.Color = CFG.Health.Color
+		cache.HpFill.Visible = true
+	else
+		cache.HpBg.Visible = false
+		cache.HpFill.Visible = false
+	end
+
+	--// Line (tracer từ đáy màn hình)
+	if CFG.Line.On then
+		cache.Line.From = Vector2.new(vp.X / 2, vp.Y)
+		cache.Line.To = Vector2.new(rootScreen.X, rootScreen.Y)
+		cache.Line.Color = CFG.Line.Color
+		cache.Line.Visible = true
+	else
+		cache.Line.Visible = false
+	end
+
+	--// Skeleton
+	local pairList = (hum.RigType == Enum.HumanoidRigType.R15) and SKELETON_R15 or SKELETON_R6
+	for i, bone in ipairs(cache.Bones) do
+		local pair = pairList[i]
+		local a = pair and char:FindFirstChild(pair[1])
+		local b = pair and char:FindFirstChild(pair[2])
+		if CFG.Skeleton.On and a and b and a:IsA("BasePart") and b:IsA("BasePart") then
+			local pa = cam:WorldToViewportPoint(a.Position)
+			local pb = cam:WorldToViewportPoint(b.Position)
+			bone.From = Vector2.new(pa.X, pa.Y)
+			bone.To = Vector2.new(pb.X, pb.Y)
+			bone.Color = CFG.Skeleton.Color
+			bone.Visible = true
+		else
+			bone.Visible = false
+		end
+	end
+end
+
+track(RunService.RenderStepped:Connect(function()
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	local vp = cam.ViewportSize
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer then
+			pcall(updatePlayer, plr, cam, vp)
+		end
+	end
+end))
+
+track(Players.PlayerRemoving:Connect(destroyCache))
+
+--// ===== CHẠY NHANH =====
+
+local function getHumanoid()
+	local ch = LocalPlayer.Character
+	return ch and ch:FindFirstChildOfClass("Humanoid")
+end
+
+local function applySpeed()
+	local hum = getHumanoid()
+	if not hum then
+		lastHumanoid = nil
+		return
+	end
+	if hum ~= lastHumanoid then
+		lastHumanoid = hum
+		baseWalkSpeed = hum.WalkSpeed
+	end
+	if SpeedCFG.On and hum.WalkSpeed ~= SpeedCFG.Value then
+		hum.WalkSpeed = SpeedCFG.Value
+	end
+end
+
+track(RunService.Heartbeat:Connect(function()
+	pcall(applySpeed)
+end))
+
+local function restoreSpeed()
+	local hum = getHumanoid()
+	if hum then
+		pcall(function()
+			hum.WalkSpeed = baseWalkSpeed
+		end)
+	end
+end
+
+--// ===== CHIẾN ĐẤU: AUTO CHÉM BẰNG TOOL =====
+
+local function getMyRoot()
+	local ch = LocalPlayer.Character
+	return ch and ch:FindFirstChild("HumanoidRootPart")
+end
+
+local function getTarget()
+	local myRoot = getMyRoot()
+	if not myRoot then return nil end
+	local best, bestDist = nil, CombatCFG.Range
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer then
+			local ch = plr.Character
+			local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+			local root = ch and ch:FindFirstChild("HumanoidRootPart")
+			if hum and root and hum.Health > 0 then
+				local d = (root.Position - myRoot.Position).Magnitude
+				if d <= bestDist then
+					best = { plr = plr, char = ch, root = root, hum = hum, dist = d }
+					bestDist = d
+				end
+			end
+		end
+	end
+	return best
+end
+
+--// Lấy Tool đang cầm; nếu chưa cầm thì trang bị Tool đầu tiên trong Backpack
+local function getEquippedTool()
+	local ch = LocalPlayer.Character
+	if not ch then return nil end
+	local tool = ch:FindFirstChildOfClass("Tool")
+	if tool then return tool end
+	local hum = ch:FindFirstChildOfClass("Humanoid")
+	local bp = LocalPlayer:FindFirstChildOfClass("Backpack")
+	tool = bp and bp:FindFirstChildOfClass("Tool")
+	if tool and hum then
+		pcall(function()
+			hum:EquipTool(tool)
+		end)
+		task.wait(0.05)
+		return ch:FindFirstChildOfClass("Tool")
+	end
+	return nil
+end
+
+local function faceTarget(root, targetRoot)
+	local pos = root.Position
+	local look = Vector3.new(targetRoot.Position.X, pos.Y, targetRoot.Position.Z)
+	if (look - pos).Magnitude > 0.1 then
+		root.CFrame = CFrame.lookAt(pos, look)
+	end
+end
+
+--// Bắn RemoteEvent: ưu tiên tên người dùng nhập, sau đó dò RemoteEvent trong Tool
+local function fireRemotes(tool, target)
+	if not target then return end
+	if CombatCFG.RemoteName ~= "" then
+		local r = ReplicatedStorage:FindFirstChild(CombatCFG.RemoteName, true)
+		if r and r:IsA("RemoteEvent") then
+			pcall(function()
+				r:FireServer(target.char)
+			end)
+		end
+	end
+	if tool then
+		for _, d in ipairs(tool:GetDescendants()) do
+			if d:IsA("RemoteEvent") then
+				pcall(function()
+					d:FireServer(target.char)
+				end)
+			end
+		end
+	end
+end
+
+local function activateTool(tool)
+	pcall(function()
+		tool:Activate()
+	end)
+	if HAS_FIRESIGNAL then
+		pcall(firesignal, tool.Activated)
+	end
+end
+
+local function performSlash()
+	local target = getTarget()
+	if not target then return end
+
+	local root = getMyRoot()
+	if not root then return end
+
+	if CombatCFG.AutoAim then
+		faceTarget(root, target.root)
+	end
+
+	local tool = getEquippedTool()
+	if not tool then return end
+
+	activateTool(tool)
+	fireRemotes(tool, target)
+end
+
+local function startAutoSlash()
+	slashToken += 1
+	local myToken = slashToken
+	slashThread = task.spawn(function()
+		while CombatCFG.AutoSlash and slashToken == myToken do
+			pcall(performSlash)
+			task.wait(CombatCFG.Interval)
+		end
+	end)
+end
+
+local function stopAutoSlash()
+	CombatCFG.AutoSlash = false
+	slashToken += 1
+end
+
+--// Kéo thả nút ☰
+local function makeDraggable(btn)
+	local dragging, moved, startInput = false, false, nil
+	local startMouse, startPos = Vector2.zero, Vector2.zero
+	track(btn.InputBegan:Connect(function(input)
+		local t = input.UserInputType
+		if t ~= Enum.UserInputType.Touch and t ~= Enum.UserInputType.MouseButton1 then return end
+		dragging = true
+		moved = false
+		startInput = input
+		startMouse = Vector2.new(input.Position.X, input.Position.Y)
+		startPos = btn.AbsolutePosition
+	end))
+	track(UIS.InputChanged:Connect(function(input)
+		if not dragging then return end
+		if input.UserInputType ~= Enum.UserInputType.MouseMovement and input ~= startInput then return end
+		local delta = Vector2.new(input.Position.X, input.Position.Y) - startMouse
+		if delta.Magnitude > 6 then moved = true end
+		if moved then
+			btn.Position = UDim2.fromOffset(startPos.X + delta.X, startPos.Y + delta.Y)
+		end
+	end))
+	track(UIS.InputEnded:Connect(function(input)
+		if not dragging then return end
+		if input ~= startInput and input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+		dragging = false
+	end))
+end
+
+--// Tạo cửa sổ Rayfield
+Window = Rayfield:CreateWindow({
+	Name = WINDOW_TITLE,
+	LoadingTitle = "DMINHPRIME",
+	LoadingSubtitle = "ESP VIP",
+	ConfigurationSaving = { Enabled = false },
+	Discord = { Enabled = false },
+	KeySystem = false,
+})
+
+--// TAB 1: ĐỊNH VỊ
+local EspTab = Window:CreateTab("Định Vị", 4483362458)
+
+EspTab:CreateSection("ĐỊNH VỊ VIP")
+
+EspTab:CreateToggle({
+	Name = "Bật ESP",
+	CurrentValue = false,
+	Flag = "ESP_Master",
+	Callback = function(v)
+		CFG.Master = v
+	end,
+})
+
+EspTab:CreateSlider({
+	Name = "Khoảng cách tối đa",
+	Range = { 100, 5000 },
+	Increment = 50,
+	Suffix = "m",
+	CurrentValue = CFG.MaxDistance,
+	Flag = "ESP_MaxDist",
+	Callback = function(v)
+		CFG.MaxDistance = v
+	end,
+})
+
+EspTab:CreateSection("ESP BOX")
+EspTab:CreateToggle({
+	Name = "ESP Box",
+	CurrentValue = CFG.Box.On,
+	Flag = "ESP_Box",
+	Callback = function(v)
+		CFG.Box.On = v
+	end,
+})
+EspTab:CreateColorPicker({
+	Name = "Màu Box",
+	Color = CFG.Box.Color,
+	Flag = "ESP_BoxColor",
+	Callback = function(c)
+		CFG.Box.Color = c
+	end,
+})
+
+EspTab:CreateSection("ESP NAME")
+EspTab:CreateToggle({
+	Name = "ESP Name",
+	CurrentValue = CFG.Name.On,
+	Flag = "ESP_Name",
+	Callback = function(v)
+		CFG.Name.On = v
+	end,
+})
+EspTab:CreateColorPicker({
+	Name = "Màu Name",
+	Color = CFG.Name.Color,
+	Flag = "ESP_NameColor",
+	Callback = function(c)
+		CFG.Name.Color = c
+	end,
+})
+
+EspTab:CreateSection("ESP SKELETON")
+EspTab:CreateToggle({
+	Name = "ESP Skeleton",
+	CurrentValue = CFG.Skeleton.On,
+	Flag = "ESP_Skeleton",
+	Callback = function(v)
+		CFG.Skeleton.On = v
+	end,
+})
+EspTab:CreateColorPicker({
+	Name = "Màu Skeleton",
+	Color = CFG.Skeleton.Color,
+	Flag = "ESP_SkeletonColor",
+	Callback = function(c)
+		CFG.Skeleton.Color = c
+	end,
+})
+
+EspTab:CreateSection("ESP HEALTH")
+EspTab:CreateToggle({
+	Name = "ESP Health",
+	CurrentValue = CFG.Health.On,
+	Flag = "ESP_Health",
+	Callback = function(v)
+		CFG.Health.On = v
+	end,
+})
+EspTab:CreateColorPicker({
+	Name = "Màu Health",
+	Color = CFG.Health.Color,
+	Flag = "ESP_HealthColor",
+	Callback = function(c)
+		CFG.Health.Color = c
+	end,
+})
+
+EspTab:CreateSection("ESP LINE (TRACER)")
+EspTab:CreateToggle({
+	Name = "ESP Line",
+	CurrentValue = CFG.Line.On,
+	Flag = "ESP_Line",
+	Callback = function(v)
+		CFG.Line.On = v
+	end,
+})
+EspTab:CreateColorPicker({
+	Name = "Màu Line",
+	Color = CFG.Line.Color,
+	Flag = "ESP_LineColor",
+	Callback = function(c)
+		CFG.Line.Color = c
+	end,
+})
+
+EspTab:CreateSection("HỆ THỐNG")
+EspTab:CreateButton({
+	Name = "Gỡ script (Unload)",
+	Callback = function()
+		if env.DMINHPRIME_UNLOAD then
+			env.DMINHPRIME_UNLOAD()
+		end
+	end,
+})
+
+--// TAB 2: CHIẾN ĐẤU (PVP)
+local CombatTab = Window:CreateTab("Chiến Đấu", 4483362458)
+
+CombatTab:CreateSection("CHẠY NHANH")
+
+CombatTab:CreateToggle({
+	Name = "Chạy nhanh",
+	CurrentValue = SpeedCFG.On,
+	Flag = "Combat_Speed",
+	Callback = function(v)
+		SpeedCFG.On = v
+		if not v then
+			restoreSpeed()
+		end
+	end,
+})
+
+CombatTab:CreateSlider({
+	Name = "Tốc độ chạy",
+	Range = { 16, 200 },
+	Increment = 1,
+	Suffix = "",
+	CurrentValue = SpeedCFG.Value,
+	Flag = "Combat_SpeedValue",
+	Callback = function(v)
+		SpeedCFG.Value = v
+	end,
+})
+
+CombatTab:CreateSection("AUTO CHÉM")
+
+CombatTab:CreateToggle({
+	Name = "Auto chém (chém mỗi 0.1s)",
+	CurrentValue = false,
+	Flag = "Combat_AutoSlash",
+	Callback = function(v)
+		CombatCFG.AutoSlash = v
+		if v then
+			if not HAS_FIRESIGNAL then
+				Rayfield:Notify({
+					Title = "DMINHPRIME",
+					Content = "Executor không có firesignal, chỉ dùng Tool:Activate().",
+					Duration = 4,
+				})
+			end
+			startAutoSlash()
+		else
+			stopAutoSlash()
+		end
+	end,
+})
+
+CombatTab:CreateToggle({
+	Name = "Tự quay mặt về mục tiêu",
+	CurrentValue = CombatCFG.AutoAim,
+	Flag = "Combat_AutoAim",
+	Callback = function(v)
+		CombatCFG.AutoAim = v
+	end,
+})
+
+CombatTab:CreateSection("THÔNG SỐ")
+
+CombatTab:CreateSlider({
+	Name = "Tầm chém",
+	Range = { 3, 30 },
+	Increment = 1,
+	Suffix = "studs",
+	CurrentValue = CombatCFG.Range,
+	Flag = "Combat_Range",
+	Callback = function(v)
+		CombatCFG.Range = v
+	end,
+})
+
+CombatTab:CreateSection("REMOTE (TÙY GAME)")
+
+CombatTab:CreateInput({
+	Name = "Tên RemoteEvent",
+	PlaceholderText = "Để trống nếu game chém bằng Tool",
+	RemoveTextAfterFocusLost = false,
+	Callback = function(text)
+		CombatCFG.RemoteName = text or ""
+	end,
+})
+
+--// Nút ☰ bật/tắt menu (dành cho mobile)
+local function findRayfieldGui()
+	local roots = {}
+	if gethui then
+		local ok, h = pcall(gethui)
+		if ok and h then table.insert(roots, h) end
+	end
+	table.insert(roots, CoreGui)
+	table.insert(roots, LocalPlayer:FindFirstChildOfClass("PlayerGui"))
+
+	for _, root in ipairs(roots) do
+		if root then
+			for _, d in ipairs(root:GetDescendants()) do
+				if d:IsA("TextLabel") and d.Text == WINDOW_TITLE then
+					local sg = d:FindFirstAncestorWhichIsA("ScreenGui")
+					if sg then return sg end
+				end
+			end
+		end
+	end
+	return nil
+end
+
+task.spawn(function()
+	local rfGui
+	for _ = 1, 20 do
+		rfGui = findRayfieldGui()
+		if rfGui then break end
+		task.wait(0.25)
+	end
+
+	ToggleGui = Instance.new("ScreenGui")
+	ToggleGui.Name = "DMINHPRIME_Toggle"
+	ToggleGui.ResetOnSpawn = false
+	ToggleGui.IgnoreGuiInset = true
+	ToggleGui.DisplayOrder = 1000
+	protectParent(ToggleGui)
+
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.fromOffset(40, 40)
+	btn.Position = UDim2.fromOffset(10, 120)
+	btn.BackgroundColor3 = Color3.fromRGB(0, 190, 235)
+	btn.Text = "☰"
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 20
+	btn.TextColor3 = Color3.fromRGB(0, 20, 35)
+	btn.AutoButtonColor = false
+	btn.Parent = ToggleGui
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = btn
+
+	local visible = true
+	btn.Activated:Connect(function()
+		visible = not visible
+		if rfGui then
+			rfGui.Enabled = visible
+		else
+			rfGui = findRayfieldGui()
+			if rfGui then rfGui.Enabled = visible end
+		end
+	end)
+
+	makeDraggable(btn)
+end)
+
+--// Gỡ script sạch sẽ
+local function unload()
+	stopAutoSlash()
+	if SpeedCFG.On then
+		restoreSpeed()
+	end
+	for _, conn in ipairs(Connections) do
+		pcall(function()
+			conn:Disconnect()
+		end)
+	end
+	table.clear(Connections)
+	for plr in pairs(Caches) do
+		destroyCache(plr)
+	end
+	if ToggleGui then
+		pcall(function()
+			ToggleGui:Destroy()
+		end)
+	end
+	pcall(function()
+		Rayfield:Destroy()
+	end)
+	env.DMINHPRIME_UNLOAD = nil
+end
+
+env.DMINHPRIME_UNLOAD = unload
+
+Rayfield:Notify({
+	Title = "DMINHPRIME",
+	Content = "Đã tải ESP VIP + Auto Chém + Chạy Nhanh 35. Bấm ☰ để bật/tắt menu.",
+	Duration = 4,
+})
